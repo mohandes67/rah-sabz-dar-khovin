@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "466325290925",
+    "project_id": "rah-sabz-darkhovin",
+    "storage_bucket": "rah-sabz-darkhovin.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:466325290925:android:1a92797a5f9ce2507ceb24",
+        "android_client_info": {
+          "package_name": "com.example.rah_sabz_darkhovin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfUlbbALRoqNBaAeqZhsr8KWFpmpeDOBA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
