@@ -1,0 +1,312 @@
+name: Build Rah Sabz Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/main.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Flutter project
+        run: flutter create --platforms=android --project-name rah_sabz_darkhovin .
+
+      - name: Add app dependency
+        run: flutter pub add url_launcher
+
+      - name: Set app name
+        run: |
+          sed -i 's/android:label="rah_sabz_darkhovin"/android:label="راه سبز دارخوین"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Create app screen
+        run: |
+          cat > lib/main.dart <<'EOF'
+          import 'package:flutter/material.dart';
+          import 'package:url_launcher/url_launcher.dart';
+
+          void main() {
+            runApp(const RahSabzApp());
+          }
+
+          class RahSabzApp extends StatelessWidget {
+            const RahSabzApp({super.key});
+
+            @override
+            Widget build(BuildContext context) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                title: 'راه سبز دارخوین',
+                theme: ThemeData(
+                  useMaterial3: true,
+                  colorScheme: ColorScheme.fromSeed(
+                    seedColor: const Color(0xFF287A42),
+                  ),
+                  fontFamily: 'Roboto',
+                ),
+                home: const StorePage(),
+              );
+            }
+          }
+
+          class Product {
+            final String name;
+            final String category;
+            final String description;
+
+            const Product(this.name, this.category, this.description);
+          }
+
+          class StorePage extends StatefulWidget {
+            const StorePage({super.key});
+
+            @override
+            State<StorePage> createState() => _StorePageState();
+          }
+
+          class _StorePageState extends State<StorePage> {
+            final List<Product> products = const [
+              Product('کودهای کشاورزی', 'کود', 'انواع کودهای مجاز'),
+              Product('سموم مجاز کشاورزی', 'سم', 'محصولات مجاز و ثبت‌شده'),
+              Product('بذر و نهاده‌ها', 'بذر', 'انواع نهاده‌های کشاورزی'),
+              Product('محصولات باغبانی', 'باغبانی', 'لوازم و محصولات باغبانی'),
+            ];
+
+            final Map<String, int> cart = {};
+            String search = '';
+
+            int get cartCount =>
+                cart.values.fold(0, (total, count) => total + count);
+
+            Future<void> sendOrder() async {
+              if (cart.isEmpty) return;
+
+              final order = cart.entries.map((entry) {
+                return '${entry.key}: ${entry.value} عدد';
+              }).join('\n');
+
+              final message = Uri.encodeComponent(
+                'سلام، برای ثبت سفارش از فروشگاه راه سبز دارخوین:\n$order',
+              );
+
+              final uri = Uri.parse(
+                'https://wa.me/989169323409?text=$message',
+              );
+
+              if (!await launchUrl(uri,
+                  mode: LaunchMode.externalApplication)) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('باز کردن واتساپ ممکن نشد')),
+                  );
+                }
+              }
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              final shown = products.where((p) =>
+                  p.name.contains(search) ||
+                  p.category.contains(search)).toList();
+
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(
+                  appBar: AppBar(
+                    backgroundColor: const Color(0xFF287A42),
+                    foregroundColor: Colors.white,
+                    title: const Text(
+                      'راه سبز دارخوین',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    actions: [
+                      IconButton(
+                        onPressed: () {
+                          showModalBottomSheet(
+                            context: context,
+                            builder: (_) => Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: SizedBox(
+                                  height: 300,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const Text(
+                                        'سبد خرید',
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 15),
+                                      Expanded(
+                                        child: cart.isEmpty
+                                            ? const Center(
+                                                child: Text('سبد خرید خالی است'),
+                                              )
+                                            : ListView(
+                                                children: cart.entries.map((e) =>
+                                                  ListTile(
+                                                    title: Text(e.key),
+                                                    subtitle: Text(
+                                                      '${e.value} عدد',
+                                                    ),
+                                                  ),
+                                                ).toList(),
+                                              ),
+                                      ),
+                                      FilledButton.icon(
+                                        onPressed: cart.isEmpty
+                                            ? null
+                                            : sendOrder,
+                                        icon: const Icon(Icons.send),
+                                        label: const Text(
+                                          'ارسال سفارش در واتساپ',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: Badge(
+                          label: Text('$cartCount'),
+                          isLabelVisible: cartCount > 0,
+                          child: const Icon(Icons.shopping_cart),
+                        ),
+                      ),
+                    ],
+                  ),
+                  body: Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        color: const Color(0xFFEAF4EC),
+                        padding: const EdgeInsets.all(20),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'به راه سبز خوش آمدید',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF205E34),
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text('عرضه کود و سموم مجاز کشاورزی'),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: TextField(
+                          onChanged: (value) =>
+                              setState(() => search = value),
+                          decoration: InputDecoration(
+                            hintText: 'جستجوی محصولات...',
+                            prefixIcon: const Icon(Icons.search),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          itemCount: shown.length,
+                          itemBuilder: (context, index) {
+                            final product = shown[index];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.all(14),
+                                leading: const CircleAvatar(
+                                  backgroundColor: Color(0xFFE4F1E6),
+                                  child: Icon(
+                                    Icons.eco,
+                                    color: Color(0xFF287A42),
+                                  ),
+                                ),
+                                title: Text(
+                                  product.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${product.description}\nقیمت: استعلام از فروشگاه',
+                                ),
+                                isThreeLine: true,
+                                trailing: IconButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      cart.update(
+                                        product.name,
+                                        (value) => value + 1,
+                                        ifAbsent: () => 1,
+                                      );
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.add_shopping_cart,
+                                    color: Color(0xFF287A42),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  bottomNavigationBar: Container(
+                    padding: const EdgeInsets.all(12),
+                    color: const Color(0xFFEAF4EC),
+                    child: const Text(
+                      'دارخوین، نبش خیابان بصیرت ۳، روبروی کارگاه برنج‌کوبی معماری\n'
+                      'تلفن: 09169323409',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+              );
+            }
+          }
+          EOF
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rah-Sabz-Darkhovin-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
